@@ -2,8 +2,8 @@ name: keep-supabase-alive
 
 on:
   schedule:
-    - cron: "0 3 */2 * *"   # chạy mỗi 2 ngày lúc 3h sáng UTC
-  workflow_dispatch:         # cho phép bấm chạy tay
+    - cron: "0 3 */2 * *"
+  workflow_dispatch:
 
 jobs:
   ping:
@@ -11,5 +11,5 @@ jobs:
     steps:
       - name: Query Supabase
         run: |
-                 curl -f -s "https://unatinuxtabuvbhmszrv.supabase.co/rest/v1/keepalive?select=*&limit=1" \
+          curl -f -s "https://unatinuxtabuvbhmszrv.supabase.co/rest/v1/keepalive?select=*&limit=1" \
             -H "apikey: sb_publishable_HBrKaDwH-tPqZfnN6pcpmw_kULc-rvP"
