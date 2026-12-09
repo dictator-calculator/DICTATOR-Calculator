@@ -11,6 +11,5 @@ jobs:
     steps:
       - name: Query Supabase
         run: |
-          curl -f -s "${{ https://unatinuxtabuvbhmszrv.supabase.co/rest/v1/ }}/rest/v1/keepalive?select=*&limit=1" \
-            -H "apikey: ${{ sb_publishable_HBrKaDwH-tPqZfnN6pcpmw_kULc-rvP}}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}"
+          curl -f -s "${{ https://unatinuxtabuvbhmszrv.supabase.co }}/rest/v1/keepalive?select=*&limit=1" \
+            -H "apikey: ${{ sb_publishable_HBrKaDwH-tPqZfnN6pcpmw_kULc-rvP }}"
