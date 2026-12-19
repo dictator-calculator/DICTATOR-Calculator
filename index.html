@@ -136,9 +136,17 @@ tr.out td{opacity:.55}
 .date-toggle button.on{background:var(--red);border-color:var(--red);color:#fff}
 .date-wrap{margin-top:8px}
 
-.tt th,.tt td{text-align:center;white-space:nowrap;padding:8px 10px;vertical-align:top;border-bottom:1px solid rgba(0,0,0,.2)}
-.tt td:first-child,.tt th:first-child{text-align:left;background:transparent}
+/* Bảng giải đấu: gọn hơn để xem đủ R1-R9 */
+.tt th,.tt td{text-align:center;white-space:nowrap;padding:8px 6px;vertical-align:top;border-bottom:1px solid rgba(0,0,0,.2);font-size:13px}
+.tt td:first-child,.tt th:first-child{text-align:left;background:transparent;padding-left:4px}
+.tt th small{max-width:100px !important}
+.tt td:last-child,.tt th:last-child{padding-right:4px}
 .tt small{font-size:12px}
+
+/* Ô nhập thời gian 3 phần: Phút / Giây / Mili giây */
+.tri{display:flex;gap:8px;margin-top:10px}
+.tri input{text-align:center;padding:12px 4px;min-width:0;flex:1;font-variant-numeric:tabular-nums}
+.full{grid-column:1/-1}
 
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#555;margin-right:8px;vertical-align:middle}
 .dot.on{background:#22c55e;box-shadow:0 0 8px #22c55e}
@@ -197,6 +205,33 @@ const fdt=d=>d?new Date(d).toLocaleDateString('vi-VN'):'';
 const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',m.length>40?7000:3000)};
 const st=n=>n?'★'.repeat(n):'';
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+
+/* Ô thời gian 3 phần: chỉ nhập số, tự thêm dấu ":" khi lưu/hiển thị */
+const tin=(id,ms)=>{
+  const p=ms?fmt(ms).split(':'):['','',''];
+  return `<div class="tri" id="${id}">
+    <input inputmode="numeric" maxlength="2" placeholder="Phút" value="${p[0]}" autocomplete="off">
+    <input inputmode="numeric" maxlength="2" placeholder="Giây" value="${p[1]}" autocomplete="off">
+    <input inputmode="numeric" maxlength="2" placeholder="Mili giây" value="${p[2]}" autocomplete="off">
+  </div>`
+};
+const tv=id=>{
+  const a=[...document.querySelectorAll('#'+id+' input')].map(i=>i.value.trim());
+  return a.every(x=>!x)?'':a.map(x=>x.padStart(2,'0')).join(':')
+};
+const tset=(id,str)=>{
+  const p=str?String(str).split(':'):['','',''];
+  document.querySelectorAll('#'+id+' input').forEach((i,k)=>i.value=p[k]||'')
+};
+document.addEventListener('input',e=>{
+  const el=e.target;if(!el.closest||!el.closest('.tri'))return;
+  el.value=el.value.replace(/\D/g,'').slice(0,2);
+  if(el.value.length==2&&el.nextElementSibling)el.nextElementSibling.focus()
+});
+document.addEventListener('keydown',e=>{
+  const el=e.target;if(e.key!=='Backspace'||!el.closest||!el.closest('.tri'))return;
+  if(!el.value&&el.previousElementSibling){e.preventDefault();el.previousElementSibling.focus()}
+});
 
 const vnDate=iso=>{if(!iso)return'';const[a,b,c]=String(iso).slice(0,10).split('-');return `${c}/${b}/${a}`};
 function parseVN(s){
@@ -325,7 +360,7 @@ async function logout(){
 }
 function toggleMenu(e){e.stopPropagation();menuOpen=!menuOpen;document.getElementById('menuPanel').classList.toggle('open',menuOpen)}
 function closeMenu(){menuOpen=false;const p=document.getElementById('menuPanel');if(p)p.classList.remove('open')}
-const V=h=>{document.getElementById('v').innerHTML=h;document.getElementById('dd').style.display='none';scrollTo(0,0)};
+const V=h=>{const v=document.getElementById('v');v.style.maxWidth='';v.innerHTML=h;document.getElementById('dd').style.display='none';scrollTo(0,0)};
 
 function sugg(){
   const q=nz(document.getElementById('q').value.trim()),dd=document.getElementById('dd');
@@ -550,11 +585,11 @@ async function editRec(id,fromHist){
     <h2>Sửa kỷ lục</h2>
     <p class="mu">${esc(rn(e.racer_id))} · ${esc(mname(e.map_id))}</p>
     <div class="two">
-      <div><small class="mu">Ngày (dd/mm/yyyy)</small>
+      <div class="full"><small class="mu">Ngày (dd/mm/yyyy)</small>
         <input id="ed" value="${vnDate(isoDate)}" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off">
       </div>
-      <div><small class="mu">Thời gian</small>
-        <input id="et" value="${fmt(e.time_ms)}" inputmode="numeric" placeholder="MM:SS:mm">
+      <div class="full"><small class="mu">Thời gian (phút · giây · mili giây)</small>
+        ${tin('et',e.time_ms)}
       </div>
       <div><small class="mu">Xe</small><input id="ec" value="${esc(e.car||'')}"></div>
       <div><small class="mu">Pet</small><input id="ep" value="${esc(e.pet||'')}"></div>
@@ -567,7 +602,7 @@ async function editRec(id,fromHist){
 }
 async function saveEdit(id,fromHist){
   const g=k=>document.getElementById(k).value.trim();
-  const ms=parse(g('et'));if(!ms)return toast('Thời gian cần dạng MM:SS:mm.');
+  const ms=parse(tv('et'));if(!ms)return toast('Hãy nhập đủ thời gian (phút, giây, mili giây).');
   const iso=parseVN(g('ed'));
   if(!iso)return toast('Ngày không hợp lệ. Nhập dạng dd/mm/yyyy, ví dụ 05/03/2025.');
   const{data,error}=await sb.from('rc_records').update({
@@ -653,23 +688,22 @@ function entry(mapId){
     <div id="kb" style="margin:-4px 0 14px"></div>
     <datalist id="rl">${racers.map(r=>`<option value="${esc(r.name)}">`).join('')}</datalist>
     <input list="rl" id="r" placeholder="Tên tay đua" autocomplete="off" autocapitalize="words">
+    <small class="mu" style="display:block;margin-top:10px">Thời gian (chỉ nhập số: phút · giây · mili giây)</small>
+    ${tin('t')}
     <div class="two">
-      <input id="t" placeholder="MM:SS:mm" inputmode="numeric">
       <input id="c" placeholder="Xe">
-    </div>
-    <div class="two">
       <input id="p" placeholder="Pet">
-      <div>
-        <small class="mu">Ngày đăng</small>
-        <div class="date-toggle">
-          <button type="button" id="dtToday" class="on" onclick="setDateMode('today')">Hôm nay</button>
-          <button type="button" id="dtManual" onclick="setDateMode('manual')">Tự nhập</button>
-        </div>
-        <div class="date-wrap" id="dateWrap" style="display:none">
-          <input id="d" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off" value="">
-        </div>
-        <input type="hidden" id="dValue" value="${today()}">
+    </div>
+    <div style="margin-top:10px">
+      <small class="mu">Ngày đăng</small>
+      <div class="date-toggle">
+        <button type="button" id="dtToday" class="on" onclick="setDateMode('today')">Hôm nay</button>
+        <button type="button" id="dtManual" onclick="setDateMode('manual')">Tự nhập</button>
       </div>
+      <div class="date-wrap" id="dateWrap" style="display:none">
+        <input id="d" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off" value="">
+      </div>
+      <input type="hidden" id="dValue" value="${today()}">
     </div>
     <button onclick="save()" style="width:100%;margin-top:12px">💾 Lưu kỷ lục</button>
   </div>
@@ -745,7 +779,7 @@ async function save(){
   if(!em)return toast('Hãy chọn map từ gợi ý.');
   const g=k=>document.getElementById(k).value.trim();
   const name=g('r').replace(/\s+/g,' ');if(!name)return toast('Cần nhập tên tay đua.');
-  const ms=parse(g('t'));if(!ms)return toast('Kỷ lục cần dạng MM:SS:mm (ví dụ 01:23:45).');
+  const ms=parse(tv('t'));if(!ms)return toast('Hãy nhập đủ thời gian (phút, giây, mili giây).');
 
   let dateVal=document.getElementById('dValue').value;
   const manual=document.getElementById('dtManual').classList.contains('on');
@@ -770,7 +804,8 @@ async function save(){
   }
   if(data.new_racer){document.getElementById('rl').innerHTML=racers.map(r=>`<option value="${esc(r.name)}">`).join('')}
   if(data.status!='slower'){
-    ['r','t','c','p'].forEach(k=>document.getElementById(k).value='');
+    ['r','c','p'].forEach(k=>document.getElementById(k).value='');
+    tset('t','');
     setDateMode('today');
   }
   kingBox(em);
@@ -817,7 +852,10 @@ window.giai=async function(){
   await loadT();
   const R=[1,2,3,4,5,6,7,8,9],mapOf=n=>RES.find(r=>r.round_no==n)?.map_id,by={};
   RES.forEach(r=>{const o=by[r.racer_id]||(by[r.racer_id]={id:r.racer_id,t:0,c:{}});o.t+=r.points;o.c[r.round_no]=r});
-  const L=Object.values(by).sort((a,b)=>b.t-a.t||rn(a.id).localeCompare(rn(b.id)));
+  /* Thứ tự hàng = thứ tự nhập: tay đua 1 ở trên cùng, tay đua 2 ngay dưới... (theo vòng nhỏ nhất mà tay đua xuất hiện) */
+  const fo={};
+  RES.forEach(r=>{const k=[r.round_no,r.sort_no??999],o=fo[r.racer_id];if(!o||k[0]<o[0]||(k[0]==o[0]&&k[1]<o[1]))fo[r.racer_id]=k});
+  const L=Object.values(by).sort((a,b)=>{const x=fo[a.id],y=fo[b.id];return x[0]-y[0]||x[1]-y[1]||rn(a.id).localeCompare(rn(b.id))});
   V(`<div class="card"><h2>Giải đấu</h2><div class="hist">
     ${TS.map(t=>`<button class="${t.id==TID?'':'g'}" onclick="setTour('${t.id}')">${esc(t.name)}</button>`).join('')}
     ${staff()?'<button class="g" onclick="newTour()">➕ Giải mới</button>':''}</div></div>
@@ -826,7 +864,9 @@ window.giai=async function(){
     ${L.map(o=>`<tr><td><b>${esc(rn(o.id))}</b></td>${R.map(n=>{const r=o.c[n];return r?`<td><b class="gold">${fmt(r.time_ms)}</b>${gapHtml(r.gap_ms)}<br><small class="mu">${esc(r.car||'—')} · ${esc(r.pet||'—')}</small><br><small>Top ${r.rank} · <b>+${r.points}</b></small></td>`:'<td class="mu">—</td>'}).join('')}<td class="gold" style="font-size:18px">${o.t}</td></tr>`).join('')||'<tr><td class="mu" colspan="11">Chưa có vòng nào được nhập.</td></tr>'}
     </table></div>
     ${staff()?`<div class="hist">${R.map(n=>`<button class="g" onclick="entryRound(0,${n})">${mapOf(n)?'✎':'＋'} R${n}</button>`).join('')}<button class="d" onclick="delTour()">🗑 Xóa giải</button></div>`:''}</div>`
-  :'<div class="card mu">Chưa có giải đấu nào.</div>'}`)
+  :'<div class="card mu">Chưa có giải đấu nào.</div>'}`);
+  /* Trang giải đấu rộng hơn để thấy đủ R1-R9 */
+  document.getElementById('v').style.maxWidth='1800px';
 };
 window.newTour=async function(){
   const n=prompt('Tên giải đấu:');if(!n||!n.trim())return;
@@ -845,18 +885,18 @@ window.entryRound=async function(mapId,rd){
   if(!TID){toast('Hãy tạo giải đấu trước (Giải đấu > Giải mới).');return giai()}
   em='';
   V(`<div class="card"><h2>Nhập điểm giải</h2>
-    <p class="mu">Giải: <b>${esc(TS.find(t=>t.id==TID).name)}</b>. Nhập tối đa 4 tay đua theo thứ tự bất kỳ, web tự xếp từ nhanh đến chậm (Top 1 ở trên cùng) và tính điểm: Top 1 = 10 điểm, các hạng sau trừ 1 điểm cho mỗi giây cách top 1. Kỷ lục cũng được lưu vào map và bảng xếp hạng clan.</p>
+    <p class="mu">Giải: <b>${esc(TS.find(t=>t.id==TID).name)}</b>. Nhập tối đa 4 tay đua, tay đua 1 hiện ở hàng đầu bảng, tay đua 2 ngay bên dưới... (không tự xếp lại). Điểm vẫn tính theo thời gian: Top 1 = 10 điểm, các hạng sau trừ 1 điểm cho mỗi giây cách top 1. Kỷ lục cũng được lưu vào map và bảng xếp hạng clan.</p>
     <select id="rd" onchange="fillRound()" style="margin:8px 0">${[1,2,3,4,5,6,7,8,9].map(n=>`<option value="${n}">R${n}${RES.some(r=>r.round_no==n)?' ✓ đã nhập':''}</option>`).join('')}</select>
     <div class="sr" style="margin:6px 0 4px"><input id="emq" placeholder="Tìm và chọn map..." oninput="mapSugg(1)" onfocus="mapSugg()" autocomplete="off" autocapitalize="none"><div class="dd" id="edd"></div></div>
     <div id="kb" style="margin:8px 0 6px"></div>
     <datalist id="rl">${racers.map(r=>`<option value="${esc(r.name)}">`).join('')}</datalist>
     ${[0,1,2,3].map(i=>`<div class="rb" style="margin-top:14px"><b class="gold" id="lb${i}">Tay đua ${i+1}</b>
       <input list="rl" id="n${i}" placeholder="Tên tay đua" autocomplete="off" style="margin-top:6px">
-      <div class="two"><input id="t${i}" placeholder="MM:SS:mm" inputmode="numeric"><input id="c${i}" placeholder="Xe"></div>
-      <input id="p${i}" placeholder="Pet" style="margin-top:10px"></div>`).join('')}
+      ${tin('t'+i)}
+      <div class="two"><input id="c${i}" placeholder="Xe"><input id="p${i}" placeholder="Pet"></div></div>`).join('')}
     <small class="mu" style="display:block;margin-top:14px">Ngày đăng kỷ lục (dd/mm/yyyy)</small>
     <input id="dt" value="${vnDate(today())}" inputmode="numeric" autocomplete="off">
-    <button class="g" onclick="sortRound()" style="width:100%;margin-top:14px">⇅ Xếp hạng ngay</button>
+    <button class="g" onclick="sortRound()" style="width:100%;margin-top:14px">🧮 Tính điểm</button>
     <button onclick="saveRound()" style="width:100%;margin-top:10px">💾 Lưu vòng</button>
     <div class="hist"><button class="g" onclick="giai()">← Về bảng điểm</button><button class="d" onclick="delRound()">🗑 Xóa vòng này</button></div></div>
   <div class="card" id="pv"><p class="mu">Chọn map để xem top 5 hiện tại.</p></div>`);
@@ -866,15 +906,15 @@ window.entryRound=async function(mapId,rd){
 };
 window.sortRound=function(){
   if(!document.getElementById('n0'))return;
-  const rows=[0,1,2,3].map(i=>({i,n:g('n'+i),t:g('t'+i),c:g('c'+i),p:g('p'+i),ms:parse(g('t'+i))}))
-    .filter(x=>x.n||x.t)
-    .sort((a,b)=>(a.ms||Infinity)-(b.ms||Infinity)||a.i-b.i);
-  const s=(k,v)=>document.getElementById(k).value=v;
-  const topMs=rows[0]?.ms||0;
+  /* Không đổi chỗ: giữ nguyên thứ tự đã nhập, chỉ cập nhật nhãn hạng/điểm theo thời gian */
+  const ms=[0,1,2,3].map(i=>parse(tv('t'+i)));
+  const valid=ms.filter(x=>x>0).sort((a,b)=>a-b),topMs=valid[0]||0;
   for(let i=0;i<4;i++){
-    const x=rows[i],lb=document.getElementById('lb'+i);
-    s('n'+i,x?x.n:'');s('t'+i,x?(x.ms?fmt(x.ms):x.t):'');s('c'+i,x?x.c:'');s('p'+i,x?x.p:'');
-    lb.textContent=x&&x.ms?`Top ${i+1} · +${calcPts(i,x.ms,topMs)} điểm${i?' · '+gapTxt(x.ms-topMs):''}`:`Tay đua ${i+1}`
+    const lb=document.getElementById('lb'+i);
+    if(ms[i]>0){
+      const rk=valid.indexOf(ms[i]);
+      lb.textContent=`Tay đua ${i+1} · Top ${rk+1} · +${calcPts(rk,ms[i],topMs)} điểm${rk?' · '+gapTxt(ms[i]-topMs):''}`
+    }else lb.textContent=`Tay đua ${i+1}`
   }
 };
 document.addEventListener('focusout',e=>{
@@ -883,11 +923,12 @@ document.addEventListener('focusout',e=>{
   sortRound()
 });
 window.fillRound=function(){
-  const n=+g('rd'),rows=RES.filter(r=>r.round_no==n).sort((a,b)=>a.rank-b.rank),s=(k,v)=>document.getElementById(k).value=v;
-  for(let i=0;i<4;i++){const x=rows[i];s('n'+i,x?rn(x.racer_id):'');s('t'+i,x?fmt(x.time_ms):'');s('c'+i,x?.car||'');s('p'+i,x?.pet||'')}
+  const ord=(a,b)=>(a.sort_no??99)-(b.sort_no??99)||a.rank-b.rank;
+  const n=+g('rd'),rows=RES.filter(r=>r.round_no==n).sort(ord),s=(k,v)=>document.getElementById(k).value=v;
+  for(let i=0;i<4;i++){const x=rows[i];s('n'+i,x?rn(x.racer_id):'');tset('t'+i,x?fmt(x.time_ms):'');s('c'+i,x?.car||'');s('p'+i,x?.pet||'')}
   /* Vòng chưa có dữ liệu (R2 trở đi): điền sẵn tên 4 tay đua của R1, vẫn sửa/xóa/đổi tên tự do */
   if(!rows.length&&n>1){
-    const r1=RES.filter(r=>r.round_no==1).sort((a,b)=>a.rank-b.rank);
+    const r1=RES.filter(r=>r.round_no==1).sort(ord);
     r1.slice(0,4).forEach((x,i)=>s('n'+i,rn(x.racer_id)))
   }
   sortRound();
@@ -900,9 +941,9 @@ window.saveRound=async function(){
   const rd=+g('rd'),iso=parseVN(g('dt'));if(!iso)return toast('Ngày không hợp lệ, nhập dạng dd/mm/yyyy.');
   const rows=[],seen=new Set();
   for(let i=0;i<4;i++){
-    const n=g('n'+i).replace(/\s+/g,' '),t=g('t'+i);if(!n&&!t)continue;
+    const n=g('n'+i).replace(/\s+/g,' '),t=tv('t'+i);if(!n&&!t)continue;
     if(!n)return toast(`Tay đua ${i+1}: thiếu tên.`);
-    const ms=parse(t);if(!ms)return toast(`Tay đua ${i+1}: kỷ lục cần dạng MM:SS:mm.`);
+    const ms=parse(t);if(!ms)return toast(`Tay đua ${i+1}: hãy nhập đủ thời gian (phút, giây, mili giây).`);
     if(seen.has(nz(n)))return toast(`${n} bị nhập trùng.`);seen.add(nz(n));
     rows.push({n,ms,c:g('c'+i),p:g('p'+i)})
   }
@@ -916,7 +957,13 @@ window.saveRound=async function(){
   if(arr.some(a=>!a.racer_id))return toast('Không tìm thấy tay đua vừa thêm, hãy bấm Lưu lại.');
   const{error}=await sb.rpc('rc_save_round',{p_tour:TID,p_round:rd,p_map:em,p_rows:arr});
   if(error)return toast(error.message);
-  toast(`Đã lưu R${rd}.`);giai()
+  /* Lưu thứ tự nhập (tay đua 1 = 1, tay đua 2 = 2...) để bảng hiển thị đúng thứ tự */
+  let ordErr='';
+  for(let i=0;i<arr.length;i++){
+    const u=await sb.from('rc_tour_results').update({sort_no:i+1}).eq('tournament_id',TID).eq('round_no',rd).eq('racer_id',arr[i].racer_id);
+    if(u.error){ordErr=/sort_no/.test(u.error.message)?'Đã lưu điểm nhưng chưa lưu được thứ tự: hãy chạy SQL thêm cột sort_no trong Supabase.':u.error.message;break}
+  }
+  toast(ordErr||`Đã lưu R${rd}.`);giai()
 };
 window.delRound=async function(){
   const n=+g('rd');if(!confirm(`Xóa kết quả R${n} khỏi giải? Kỷ lục của map vẫn giữ nguyên.`))return;
