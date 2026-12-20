@@ -262,7 +262,7 @@ function rescore(rows,groupFn){
   Object.values(g).forEach(a=>{
     a.sort((x,y)=>x.time_ms-y.time_ms);
     const t1=a[0].time_ms;
-    a.forEach((r,i)=>{r.gap_ms=r.time_ms-t1;r.points=calcPts(i,r.time_ms,t1)});
+    a.forEach((r,i)=>{r.rank=i+1;r.gap_ms=r.time_ms-t1;r.points=calcPts(i,r.time_ms,t1)});
   });
   return rows
 }
